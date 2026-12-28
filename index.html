@@ -1,0 +1,54 @@
+<!doctype html><html lang="nl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Silly Poker</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#0d1412;color:#eef3ee;font:16px system-ui,sans-serif;padding:12px 10px calc(12px + env(safe-area-inset-bottom))}
+main{max-width:760px;margin:auto;text-align:center}h1{font:700 2.4rem Georgia,serif}
+button,input{font:inherit;border-radius:10px;border:0;padding:12px}button{background:#e9c46a;color:#182019;font-weight:700}button:disabled{opacity:.35}
+input{width:100%;margin:6px 0}
+.felt{background:radial-gradient(#1d6b48,#0f432d);border:8px solid #3b2a1c;border-radius:48px;padding:16px 6px;margin:10px 0}
+.ps{display:flex;flex-wrap:wrap;gap:6px;justify-content:center}.p{background:#0006;border-radius:10px;padding:6px 10px;font-size:13px;border:2px solid transparent}.turn{border-color:#e9c46a}.off{opacity:.5}
+.d{background:#fff;color:#000;border-radius:50%;padding:0 5px;font-weight:700}
+.row{display:flex;gap:5px;justify-content:center;margin:14px 0}
+.c{width:17%;max-width:74px;aspect-ratio:5/7;background:#fbfaf5;color:#14181a;padding:0;font:700 clamp(17px,6vw,28px) Georgia,serif;display:flex;flex-direction:column;align-items:center;justify-content:center;border-radius:8px;transition:transform .15s;box-shadow:0 2px 6px #0007}
+.c:disabled{opacity:1}.c.red{color:#c22}.c.sel{transform:translateY(-8px);outline:3px solid #e9c46a}.mini{width:30px;font-size:13px}
+.acts{display:grid;grid-template-columns:1fr 1fr;gap:8px}#err{color:#ffaaa0;min-height:1.4em}
+</style></head><body><main id="app"></main><div id="err" role="alert" style="text-align:center"></div>
+<script>
+let s,ws,sel={},ver;
+const $=i=>document.getElementById(i),code=(new URLSearchParams(location.search).get('room')||'').toUpperCase();
+const key=c=>'silly:'+c,get=k=>{try{return localStorage.getItem(k)}catch{return null}},put=(k,v)=>{try{localStorage.setItem(k,v)}catch{}};
+const esc=t=>t.replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';');
+const send=m=>ws.readyState===1&&ws.send(JSON.stringify({...m,version:s&&s.version}));
+function connect(){
+  ws=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host);
+  ws.onopen=()=>{$('err').textContent='';const c=new URLSearchParams(location.search).get('room'),t=c&&get(key(c.toUpperCase()));if(t)send({type:'resume',code:c,token:t});else if(!s)home()};
+  ws.onmessage=e=>{const m=JSON.parse(e.data);
+    if(m.type==='session'){put(key(m.code),m.token);history.replaceState(0,'','?room='+m.code)}
+    else if(m.type==='state'){if(m.state.version!==ver){sel={};ver=m.state.version}s=m.state;$('err').textContent='';draw()}
+    else{$('err').textContent=m.message;if(!s)home()}};
+  ws.onclose=()=>{$('err').textContent='Verbinding verbroken, opnieuw verbinden…';setTimeout(connect,1500)};
+}
+function home(){
+  $('app').innerHTML=`<h1>Silly Poker</h1><input id="n" maxlength="16" placeholder="Je naam">${code?`<button id="j">Deelnemen aan room ${esc(code)}</button>`:'<button id="m">Room maken</button>'}`;
+  if(code)$('j').onclick=()=>send({type:'join',code,name:$('n').value});else $('m').onclick=()=>send({type:'create',name:$('n').value});
+}
+function card(c,attr='',cls=''){const r=parseInt(c),su=c.slice(-1);return `<button class="c ${'HD'.includes(su)?'red':''} ${cls}" ${attr||'disabled'}><span>${{11:'B',12:'V',13:'H',14:'A'}[r]||r}</span><span>${{S:'♠',H:'♥',D:'♦',C:'♣'}[su]}</span></button>`}
+function draw(){
+  const me=s.players.find(p=>p.id===s.you),mine=s.turn===s.you,cur=s.players.find(p=>p.id===s.turn),end=s.phase==='end';
+  const names=s.players.filter(p=>s.winners.includes(p.id)).map(p=>esc(p.name)).join(' en ');
+  const plist=`<div class="ps">${s.players.filter(p=>s.phase==='lobby'||p!==me).map(p=>`<div class="p ${p.id===s.turn?'turn':''} ${p.online?'':'off'}">${p.dealer?'<span class="d">D</span> ':''}${esc(p.name)}<br>${!p.online?'offline':p.passed?'gepast':s.phase==='lobby'?'klaar':p.cards+' kaarten'}${end&&p.hand?`<div class="row">${p.hand.map(c=>card(c,'','mini')).join('')}</div>${p.rank}`:''}</div>`).join('')}</div>`;
+  const startBtn=s.host===s.you?`<button id="start" ${s.players.length<2?'disabled':''}>${end?'Volgende ronde':'Start het spel'}</button>`:'<p>Wachten op de host…</p>';
+  if(s.phase==='lobby')$('app').innerHTML=`<h1>Room ${s.code}</h1><button id="inv">Kopieer uitnodigingslink</button><p>${s.players.length} van 8 spelers</p>${plist}<p>${startBtn}</p>`;
+  else $('app').innerHTML=`<div class="felt">${plist}<div class="row">${s.river.map((c,i)=>card(c,mine?`data-r="${i}"`:'',sel.r===i?'sel':'')).join('')}</div>
+    <b>${end?`Winnaar: ${names} 🏆`:mine?'Jij bent aan de beurt':esc(cur.name)+' is aan de beurt'}</b><br><small>Blinde stapel: ${s.stock}, weggelegd: ${s.discard}${s.washed?'. Eerste river was vuile was':''}${s.lastRound&&!end?'. Laatste beurten!':''}</small></div>
+    <div>${me.dealer?'<span class="d">D</span> ':''}${esc(me.name)} ${me.passed?'(gepast)':''} ${me.rank?': '+me.rank:''}</div>
+    <div class="row">${me.hand.map((c,i)=>card(c,mine?`data-h="${i}"`:'',sel.h===i?'sel':'')).join('')}</div>
+    ${end?startBtn:`<div class="acts">${[['river','Ruil met river',sel.h!=null&&sel.r!=null],['blind','Blind ruilen',sel.h!=null],['all','Volledige hand ruilen',1],['pass','Passen',1]].map(([t,l,ok])=>`<button data-a="${t}" ${mine&&ok?'':'disabled'}>${l}</button>`).join('')}</div>`}
+    ${cur&&!cur.online?'<p><button id="skip">Offline speler laten passen</button></p>':''}`;
+  document.querySelectorAll('[data-h],[data-r]').forEach(b=>b.onclick=()=>{const k=b.dataset.h!=null?'h':'r';sel[k]=+b.dataset[k];draw()});
+  document.querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>{b.disabled=true;send({type:b.dataset.a,hand:sel.h,river:sel.r})});
+  if($('start'))$('start').onclick=()=>send({type:'start'});
+  if($('skip'))$('skip').onclick=()=>send({type:'skip'});
+  if($('inv'))$('inv').onclick=()=>navigator.clipboard?.writeText(location.href).then(()=>$('inv').textContent='Gekopieerd',()=>$('err').textContent=location.href)??($('err').textContent=location.href);
+}
+connect();
+</script></body></html>
