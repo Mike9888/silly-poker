@@ -11,7 +11,16 @@ input{width:100%;margin:6px 0}
 .c{width:17%;max-width:74px;aspect-ratio:5/7;background:#fbfaf5;color:#14181a;padding:0;font:700 clamp(17px,6vw,28px) Georgia,serif;display:flex;flex-direction:column;align-items:center;justify-content:center;border-radius:8px;transition:transform .15s;box-shadow:0 2px 6px #0007}
 .c:disabled{opacity:1}.c.red{color:#c22}.c.sel{transform:translateY(-8px);outline:3px solid #e9c46a}.mini{width:30px;font-size:13px}
 .acts{display:grid;grid-template-columns:1fr 1fr;gap:8px}#err{color:#ffaaa0;min-height:1.4em}
+.table{position:relative;height:480px;margin:8px 0}
+.table .felt{position:absolute;inset:28px 14px;margin:0;border-radius:50%/36%;border:12px solid #4a3220;box-shadow:inset 0 0 40px #0009,0 0 0 3px #c9a45c66,0 14px 30px #000a}
+.table .p{position:absolute;transform:translate(-50%,-50%);width:78px;background:#111c18;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;transition:border-color .3s,box-shadow .3s}
+.table .turn{box-shadow:0 0 14px #e9c46a}
+.mid{position:absolute;left:0;right:0;top:50%;transform:translateY(-50%);padding:0 6px}.mid .row{margin:8px 0;gap:4px}.table .mid .c{width:13%;max-width:64px;font-size:clamp(15px,4.6vw,24px)}
+button{transition:transform .12s,filter .12s}button:active:enabled{transform:scale(.95);filter:brightness(1.1)}
+.c.new{animation:deal .4s ease-out backwards}@keyframes deal{from{opacity:0;transform:translateY(-18px) scale(.9)}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style></head><body><main id="app"></main><div id="err" role="alert" style="text-align:center"></div>
+<p style="text-align:center"><button id="mute">Geluid aan</button> <button id="music">Muziek uit</button></p>
 <script>
 let s,ws,sel={},ver;
 const $=i=>document.getElementById(i),code=(new URLSearchParams(location.search).get('room')||'').toUpperCase();
@@ -23,7 +32,7 @@ function connect(){
   ws.onopen=()=>{$('err').textContent='';const c=new URLSearchParams(location.search).get('room'),t=c&&get(key(c.toUpperCase()));if(t)send({type:'resume',code:c,token:t});else if(!s)home()};
   ws.onmessage=e=>{const m=JSON.parse(e.data);
     if(m.type==='session'){put(key(m.code),m.token);history.replaceState(0,'','?room='+m.code)}
-    else if(m.type==='state'){if(m.state.version!==ver){sel={};ver=m.state.version}s=m.state;$('err').textContent='';draw()}
+    else if(m.type==='state'){if(m.state.version!==ver)react(s,m.state);if(m.state.version!==ver){sel={};ver=m.state.version}s=m.state;$('err').textContent='';draw()}
     else{$('err').textContent=m.message;if(!s)home()}};
   ws.onclose=()=>{$('err').textContent='Verbinding verbroken, opnieuw verbinden…';setTimeout(connect,1500)};
 }
@@ -35,14 +44,18 @@ function card(c,attr='',cls=''){const r=parseInt(c),su=c.slice(-1);return `<butt
 function draw(){
   const me=s.players.find(p=>p.id===s.you),mine=s.turn===s.you,cur=s.players.find(p=>p.id===s.turn),end=s.phase==='end';
   const names=s.players.filter(p=>s.winners.includes(p.id)).map(p=>esc(p.name)).join(' en ');
-  const plist=`<div class="ps">${s.players.filter(p=>s.phase==='lobby'||p!==me).map(p=>`<div class="p ${p.id===s.turn?'turn':''} ${p.online?'':'off'}">${p.dealer?'<span class="d">D</span> ':''}${esc(p.name)}<br>${!p.online?'offline':p.passed?'gepast':s.phase==='lobby'?'klaar':p.cards+' kaarten'}${end&&p.hand?`<div class="row">${p.hand.map(c=>card(c,'','mini')).join('')}</div>${p.rank}`:''}</div>`).join('')}</div>`;
   const startBtn=s.host===s.you?`<button id="start" ${s.players.length<2?'disabled':''}>${end?'Volgende ronde':'Start het spel'}</button>`:'<p>Wachten op de host…</p>';
-  if(s.phase==='lobby')$('app').innerHTML=`<h1>Room ${s.code}</h1><button id="inv">Kopieer uitnodigingslink</button><p>${s.players.length} van 8 spelers</p>${plist}<p>${startBtn}</p>`;
-  else $('app').innerHTML=`<div class="felt">${plist}<div class="row">${s.river.map((c,i)=>card(c,mine?`data-r="${i}"`:'',sel.r===i?'sel':'')).join('')}</div>
-    <b>${end?`Winnaar: ${names} 🏆`:mine?'Jij bent aan de beurt':esc(cur.name)+' is aan de beurt'}</b><br><small>Blinde stapel: ${s.stock}, weggelegd: ${s.discard}${s.washed?'. Eerste river was vuile was':''}${s.lastRound&&!end?'. Laatste beurten!':''}</small></div>
-    <div>${me.dealer?'<span class="d">D</span> ':''}${esc(me.name)} ${me.passed?'(gepast)':''} ${me.rank?': '+me.rank:''}</div>
-    <div class="row">${me.hand.map((c,i)=>card(c,mine?`data-h="${i}"`:'',sel.h===i?'sel':'')).join('')}</div>
-    ${end?startBtn:`<div class="acts">${[['river','Ruil met river',sel.h!=null&&sel.r!=null],['blind','Blind ruilen',sel.h!=null],['all','Volledige hand ruilen',1],['pass','Passen',1]].map(([t,l,ok])=>`<button data-a="${t}" ${mine&&ok?'':'disabled'}>${l}</button>`).join('')}</div>`}
+  const n=s.players.indexOf(me),others=[...s.players.slice(n+1),...s.players.slice(0,n)];
+  const T=[50,7],L=[13,24],R=[87,24],BL=[13,76],BR=[87,76],TL=[27,9],TR=[73,9];
+  const pos=[[],[T],[TL,TR],[L,T,R],[L,TL,TR,R],[BL,L,T,R,BR],[BL,L,TL,TR,R,BR],[BL,L,TL,T,TR,R,BR]][others.length];
+  const seat=(p,[x,y])=>`<div class="p ${p.id===s.turn?'turn':''} ${p.online?'':'off'}" style="left:${x}%;top:${y}%">${p.dealer?'<span class="d">D</span> ':''}${esc(p.name)}<br>${!p.online?'offline':p.passed?'gepast':s.phase==='lobby'?'klaar':p.cards+' kaarten'}</div>`;
+  const center=s.phase==='lobby'?`<b>Room ${s.code}</b><br>${s.players.length} van 8 spelers`:
+    `<div class="row">${s.river.map((c,i)=>card(c,mine?`data-r="${i}"`:'',(sel.r===i?'sel ':'')+fresh(c))).join('')}</div><b>${end?`Winnaar: ${names} 🏆`:mine?'Jij bent aan de beurt':esc(cur.name)+' is aan de beurt'}</b><br><small>Blinde stapel: ${s.stock}, weggelegd: ${s.discard}${s.washed?'<br>Eerste river was vuile was':''}${s.lastRound&&!end?'<br>Laatste beurten!':''}</small>`;
+  const table=`<div class="table"><div class="felt"></div><div class="mid">${center}</div>${others.map((p,i)=>seat(p,pos[i])).join('')}${seat(me,[50,93])}</div>`;
+  if(s.phase==='lobby')$('app').innerHTML=`${table}<button id="inv">Kopieer uitnodigingslink</button><p>${startBtn}</p>`;
+  else $('app').innerHTML=`${table}${me.rank?`<b>Jouw hand: ${me.rank}</b>`:''}
+    <div class="row">${me.hand.map((c,i)=>card(c,mine?`data-h="${i}"`:'',(sel.h===i?'sel ':'')+fresh(c))).join('')}</div>
+    ${end?others.filter(p=>p.hand).map(p=>`<div>${esc(p.name)}: ${p.rank}<div class="row">${p.hand.map(c=>card(c,'','mini')).join('')}</div></div>`).join('')+startBtn:`<div class="acts">${[['river','Ruil met river',sel.h!=null&&sel.r!=null],['blind','Blind ruilen',sel.h!=null],['all','Volledige hand ruilen',1],['pass','Passen',1]].map(([t,l,ok])=>`<button data-a="${t}" ${mine&&ok?'':'disabled'}>${l}</button>`).join('')}</div>`}
     ${cur&&!cur.online?'<p><button id="skip">Offline speler laten passen</button></p>':''}`;
   document.querySelectorAll('[data-h],[data-r]').forEach(b=>b.onclick=()=>{const k=b.dataset.h!=null?'h':'r';sel[k]=+b.dataset[k];draw()});
   document.querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>{b.disabled=true;send({type:b.dataset.a,hand:sel.h,river:sel.r})});
@@ -50,5 +63,40 @@ function draw(){
   if($('skip'))$('skip').onclick=()=>send({type:'skip'});
   if($('inv'))$('inv').onclick=()=>navigator.clipboard?.writeText(location.href).then(()=>$('inv').textContent='Gekopieerd',()=>$('err').textContent=location.href)??($('err').textContent=location.href);
 }
+let ac,muted=get('silly:mute')==='1',before=new Set();
+const fresh=c=>before.has(c)?'':'new';
+function tone(f,d=.12,v=.05,at=0){if(muted||!ac)return;const o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime+at;o.frequency.value=f;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v,t+.01);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g).connect(ac.destination);o.start(t);o.stop(t+d)}
+function swish(at=0){if(muted||!ac)return;const len=ac.sampleRate*.14|0,buf=ac.createBuffer(1,len,ac.sampleRate),d=buf.getChannelData(0);for(let i=0;i<len;i++)d[i]=(Math.random()*2-1)*Math.sin(Math.PI*i/len);const x=ac.createBufferSource(),f=ac.createBiquadFilter(),g=ac.createGain();x.buffer=buf;f.type='lowpass';f.frequency.value=1800;g.gain.value=.08;x.connect(f).connect(g).connect(ac.destination);x.start(ac.currentTime+at)}
+const cardsOf=x=>x&&x.phase!=='lobby'?[...x.river,...(x.players.find(p=>p.id===x.you).hand||[])]:[];
+function react(old,now){
+  before=new Set(old&&old.round===now.round?cardsOf(old):[]);
+  setTimeout(()=>before=new Set(cardsOf(now)),450);
+  const n=cardsOf(now).filter(c=>!before.has(c)).length;
+  for(let i=0;i<Math.min(n,5);i++)swish(i*.08);
+  if(now.phase==='end'&&old?.phase==='play')[523,659,784].forEach((f,i)=>tone(f,.35,.05,.3+i*.12));
+  else if(now.turn===now.you&&old?.turn!==now.you){tone(660,.2,.04,.25);tone(880,.25,.04,.37)}
+}
+addEventListener('pointerdown',()=>{ac=ac||new(window.AudioContext||window.webkitAudioContext)();ac.resume()});
+addEventListener('click',e=>{if(e.target.closest('button'))tone(420,.07,.035)});
+const label=()=>$('mute').textContent=muted?'Geluid uit':'Geluid aan';
+$('mute').onclick=()=>{muted=!muted;put('silly:mute',muted?'1':'0');label()};label();
+
+// Zelfgemaakt achtergrondmuziekje: zachte akkoorden met af en toe een losse noot
+let music=false,timer,bus,bar=0;
+const chords=[[130.8,164.8,196,246.9],[110,130.8,164.8,196],[87.3,130.8,164.8,220],[98,146.8,196,220]];
+function note(f,t,d,v,attack){const o=ac.createOscillator(),g=ac.createGain();o.type='triangle';o.frequency.value=f;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v,t+attack);g.gain.linearRampToValueAtTime(0,t+d);o.connect(g).connect(bus);o.start(t);o.stop(t+d)}
+function playBar(){
+  const c=chords[bar++%4],t=ac.currentTime+.05;
+  c.forEach(f=>note(f,t,5,.022,1.5));
+  [.6,1.8,3.1].forEach(at=>note(c[Math.random()*4|0]*4,t+at,1.2,.012,.03));
+}
+function setMusic(on){
+  music=on;clearInterval(timer);
+  if(bus){bus.disconnect();bus=null}
+  if(on){bus=ac.createBiquadFilter();bus.type='lowpass';bus.frequency.value=1400;bus.connect(ac.destination);playBar();timer=setInterval(playBar,4000)}
+  $('music').textContent=on?'Muziek aan':'Muziek uit';
+}
+$('music').onclick=()=>setMusic(!music);
+document.addEventListener('visibilitychange',()=>{if(ac)document.hidden?ac.suspend():ac.resume()});
 connect();
 </script></body></html>
