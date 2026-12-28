@@ -19,7 +19,20 @@ input{width:100%;margin:6px 0}
 button{transition:transform .12s,filter .12s}button:active:enabled{transform:scale(.95);filter:brightness(1.1)}
 .c.new{animation:deal .4s ease-out backwards}@keyframes deal{from{opacity:0;transform:translateY(-18px) scale(.9)}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
-</style></head><body><main id="app"></main><div id="err" role="alert" style="text-align:center"></div>
+body{min-height:100vh;background:linear-gradient(160deg,#10241f,#0b1014 55%,#1a1230) fixed}
+body>:not(.bg){position:relative;z-index:1}
+.bg{position:fixed;inset:0;overflow:hidden;pointer-events:none}
+.bg i{position:absolute;bottom:-12vh;font-style:normal;color:#e9c46a;opacity:.12;animation:float linear infinite}
+@keyframes float{to{transform:translateY(-125vh) rotate(360deg)}}
+h1{color:#e9c46a;margin:6px 0;text-shadow:0 4px 18px #000}
+.box{max-width:420px;margin:14px auto;padding:18px;background:#ffffff12;border:1px solid #ffffff22;border-radius:20px;box-shadow:0 10px 30px #0006}
+.box button{width:100%;margin-top:8px}input{background:#fff;color:#14181a}
+.fan{display:flex;justify-content:center;margin:22px 0}.fan span{width:56px;height:80px;margin:0 -7px;border-radius:8px;background:#fbfaf5;color:#14181a;font:700 30px/80px Georgia,serif;box-shadow:0 4px 12px #0008;transform:rotate(var(--r));animation:bob 3s ease-in-out infinite}
+.fan .red{color:#c22}@keyframes bob{50%{translate:0 -6px}}
+.code{font:700 2.2rem ui-monospace,monospace;letter-spacing:.25em;color:#e9c46a}
+.av{display:block;font-size:30px;line-height:1.2;animation:bob 3s ease-in-out infinite}.turn .av{animation-duration:1s}
+.table{height:500px}
+</style></head><body><div class="bg" aria-hidden="true"><i style="left:5%;font-size:40px;animation-duration:26s;animation-delay:-3s">♠</i><i style="left:18%;font-size:24px;animation-duration:34s;animation-delay:-20s">♥</i><i style="left:31%;font-size:56px;animation-duration:30s;animation-delay:-11s">♦</i><i style="left:46%;font-size:28px;animation-duration:38s;animation-delay:-29s">♣</i><i style="left:60%;font-size:44px;animation-duration:28s;animation-delay:-17s">♥</i><i style="left:72%;font-size:22px;animation-duration:33s;animation-delay:-6s">♠</i><i style="left:84%;font-size:52px;animation-duration:36s;animation-delay:-24s">♣</i><i style="left:93%;font-size:30px;animation-duration:27s;animation-delay:-14s">♦</i></div><main id="app"></main><div id="err" role="alert" style="text-align:center"></div>
 <p style="text-align:center"><button id="mute">Geluid aan</button> <button id="music">Muziek uit</button></p>
 <script>
 let s,ws,sel={},ver;
@@ -37,7 +50,11 @@ function connect(){
   ws.onclose=()=>{$('err').textContent='Verbinding verbroken, opnieuw verbinden…';setTimeout(connect,1500)};
 }
 function home(){
-  $('app').innerHTML=`<h1>Silly Poker</h1><input id="n" maxlength="16" placeholder="Je naam">${code?`<button id="j">Deelnemen aan room ${esc(code)}</button>`:'<button id="m">Room maken</button>'}`;
+  const old=$('n')?$('n').value:'';
+  $('app').innerHTML=`<div class="fan">${[['A♠',-16],['H♥',-8,'red'],['V♣',0],['B♦',8,'red'],['10♠',16]].map(([c,r,k=''],i)=>`<span class="${k}" style="--r:${r}deg;animation-delay:-${i*.4}s">${c}</span>`).join('')}</div><h1>Silly Poker</h1><p>Privépotjes met je vrienden, 2 tot 8 spelers</p>
+  <div class="box"><input id="n" maxlength="16" placeholder="Je naam" aria-label="Je naam">${code?`<button id="j">Deelnemen aan room ${esc(code)}</button>`:'<button id="m">Room maken</button>'}</div>
+  <div class="box"><small>${code?'Vul je naam in en schuif aan.':'1. Maak een room<br>2. Deel de uitnodigingslink<br>3. Start het spel'}</small></div>`;
+  $('n').value=old;
   if(code)$('j').onclick=()=>send({type:'join',code,name:$('n').value});else $('m').onclick=()=>send({type:'create',name:$('n').value});
 }
 function card(c,attr='',cls=''){const r=parseInt(c),su=c.slice(-1);return `<button class="c ${'HD'.includes(su)?'red':''} ${cls}" ${attr||'disabled'}><span>${{11:'B',12:'V',13:'H',14:'A'}[r]||r}</span><span>${{S:'♠',H:'♥',D:'♦',C:'♣'}[su]}</span></button>`}
@@ -48,11 +65,12 @@ function draw(){
   const n=s.players.indexOf(me),others=[...s.players.slice(n+1),...s.players.slice(0,n)];
   const T=[50,7],L=[13,24],R=[87,24],BL=[13,76],BR=[87,76],TL=[27,9],TR=[73,9];
   const pos=[[],[T],[TL,TR],[L,T,R],[L,TL,TR,R],[BL,L,T,R,BR],[BL,L,TL,TR,R,BR],[BL,L,TL,T,TR,R,BR]][others.length];
-  const seat=(p,[x,y])=>`<div class="p ${p.id===s.turn?'turn':''} ${p.online?'':'off'}" style="left:${x}%;top:${y}%">${p.dealer?'<span class="d">D</span> ':''}${esc(p.name)}<br>${!p.online?'offline':p.passed?'gepast':s.phase==='lobby'?'klaar':p.cards+' kaarten'}</div>`;
-  const center=s.phase==='lobby'?`<b>Room ${s.code}</b><br>${s.players.length} van 8 spelers`:
+  const face=p=>['🦊','🐼','🐸','🦁','🐵','🐯','🐨','🐰'][s.players.indexOf(p)];
+  const seat=(p,[x,y])=>`<div class="p ${p.id===s.turn?'turn':''} ${p.online?'':'off'}" style="left:${x}%;top:${y}%"><span class="av">${face(p)}</span>${p.dealer?'<span class="d">D</span> ':''}${esc(p.name)}<br>${!p.online?'offline':p.passed?'gepast':s.phase==='lobby'?'klaar':p.cards+' kaarten'}</div>`;
+  const center=s.phase==='lobby'?`<b>${s.players.length} van 8 spelers</b><br><small>${s.players.length<2?'Nodig iemand uit':'Klaar om te spelen'}</small>`:
     `<div class="row">${s.river.map((c,i)=>card(c,mine?`data-r="${i}"`:'',(sel.r===i?'sel ':'')+fresh(c))).join('')}</div><b>${end?`Winnaar: ${names} 🏆`:mine?'Jij bent aan de beurt':esc(cur.name)+' is aan de beurt'}</b><br><small>Blinde stapel: ${s.stock}, weggelegd: ${s.discard}${s.washed?'<br>Eerste river was vuile was':''}${s.lastRound&&!end?'<br>Laatste beurten!':''}</small>`;
   const table=`<div class="table"><div class="felt"></div><div class="mid">${center}</div>${others.map((p,i)=>seat(p,pos[i])).join('')}${seat(me,[50,93])}</div>`;
-  if(s.phase==='lobby')$('app').innerHTML=`${table}<button id="inv">Kopieer uitnodigingslink</button><p>${startBtn}</p>`;
+  if(s.phase==='lobby')$('app').innerHTML=`<div class="box"><small>Roomcode</small><div class="code">${s.code}</div><button id="inv">Kopieer uitnodigingslink</button></div>${table}<div class="box">${startBtn}</div>`;
   else $('app').innerHTML=`${table}${me.rank?`<b>Jouw hand: ${me.rank}</b>`:''}
     <div class="row">${me.hand.map((c,i)=>card(c,mine?`data-h="${i}"`:'',(sel.h===i?'sel ':'')+fresh(c))).join('')}</div>
     ${end?others.filter(p=>p.hand).map(p=>`<div>${esc(p.name)}: ${p.rank}<div class="row">${p.hand.map(c=>card(c,'','mini')).join('')}</div></div>`).join('')+startBtn:`<div class="acts">${[['river','Ruil met river',sel.h!=null&&sel.r!=null],['blind','Blind ruilen',sel.h!=null],['all','Volledige hand ruilen',1],['pass','Passen',1]].map(([t,l,ok])=>`<button data-a="${t}" ${mine&&ok?'':'disabled'}>${l}</button>`).join('')}</div>`}
