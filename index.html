@@ -32,6 +32,18 @@ h1{color:#e9c46a;margin:6px 0;text-shadow:0 4px 18px #000}
 .code{font:700 2.2rem ui-monospace,monospace;letter-spacing:.25em;color:#e9c46a}
 .av{display:block;font-size:30px;line-height:1.2;animation:bob 3s ease-in-out infinite}.turn .av{animation-duration:1s}
 .table{height:500px}
+.c{position:relative;background:linear-gradient(145deg,#fff,#ece8dc);border:1px solid #c9c3b0;line-height:1}
+.c small{position:absolute;top:4px;left:4px;font-size:.62em;line-height:1;text-align:center}.c small.br{top:auto;left:auto;bottom:4px;right:4px;transform:rotate(180deg)}
+.c em{font-style:normal;font-size:1.35em}
+.c.mini{font-size:14px}.mini small{position:static;font-size:1em}.mini em,.mini .br{display:none}
+.backs{display:flex;justify-content:center;margin-top:2px}.backs u{width:10px;height:14px;margin:0 -1px;border-radius:2px;border:1px solid #f3e3b0;background:repeating-linear-gradient(45deg,#8c1f2d 0 2px,#b33a48 2px 4px)}
+h1{font-size:3rem;background:linear-gradient(#fff3c4,#e9c46a 55%,#b8862f);-webkit-background-clip:text;background-clip:text;color:transparent;text-shadow:none}
+button{background:linear-gradient(#f7dc8f,#dcae48);box-shadow:0 3px 0 #8f6a22,0 6px 14px #0006}button.c{background:linear-gradient(145deg,#fff,#ece8dc);box-shadow:0 4px 10px #0008}
+.box{backdrop-filter:blur(8px);border-color:#e9c46a44}
+.table .felt{background:radial-gradient(ellipse at 50% 40%,#25855a,#135236 60%,#0a3322)}
+.table .felt::after{content:'';position:absolute;inset:10px;border:1px solid #e9c46a55;border-radius:inherit}
+.table .p{border-radius:16px;background:linear-gradient(#1d2d27,#0d1512);border-color:#ffffff22}.table .p.turn{border-color:#e9c46a}
+.acts{max-width:460px;margin:0 auto;gap:10px}
 </style></head><body><div class="bg" aria-hidden="true"><i style="left:5%;font-size:40px;animation-duration:26s;animation-delay:-3s">♠</i><i style="left:18%;font-size:24px;animation-duration:34s;animation-delay:-20s">♥</i><i style="left:31%;font-size:56px;animation-duration:30s;animation-delay:-11s">♦</i><i style="left:46%;font-size:28px;animation-duration:38s;animation-delay:-29s">♣</i><i style="left:60%;font-size:44px;animation-duration:28s;animation-delay:-17s">♥</i><i style="left:72%;font-size:22px;animation-duration:33s;animation-delay:-6s">♠</i><i style="left:84%;font-size:52px;animation-duration:36s;animation-delay:-24s">♣</i><i style="left:93%;font-size:30px;animation-duration:27s;animation-delay:-14s">♦</i></div><main id="app"></main><div id="err" role="alert" style="text-align:center"></div>
 <p style="text-align:center"><button id="mute">Geluid aan</button> <button id="music">Muziek uit</button></p>
 <script>
@@ -51,13 +63,13 @@ function connect(){
 }
 function home(){
   const old=$('n')?$('n').value:'';
-  $('app').innerHTML=`<div class="fan">${[['A♠',-16],['H♥',-8,'red'],['V♣',0],['B♦',8,'red'],['10♠',16]].map(([c,r,k=''],i)=>`<span class="${k}" style="--r:${r}deg;animation-delay:-${i*.4}s">${c}</span>`).join('')}</div><h1>Silly Poker</h1><p>Privépotjes met je vrienden, 2 tot 8 spelers</p>
+  $('app').innerHTML=`<div class="fan">${[['A♠',-16],['K♥',-8,'red'],['Q♣',0],['J♦',8,'red'],['10♠',16]].map(([c,r,k=''],i)=>`<span class="${k}" style="--r:${r}deg;animation-delay:-${i*.4}s">${c}</span>`).join('')}</div><h1>Silly Poker</h1><p>Privépotjes met je vrienden, 2 tot 8 spelers</p>
   <div class="box"><input id="n" maxlength="16" placeholder="Je naam" aria-label="Je naam">${code?`<button id="j">Deelnemen aan room ${esc(code)}</button>`:'<button id="m">Room maken</button>'}</div>
   <div class="box"><small>${code?'Vul je naam in en schuif aan.':'1. Maak een room<br>2. Deel de uitnodigingslink<br>3. Start het spel'}</small></div>`;
   $('n').value=old;
   if(code)$('j').onclick=()=>send({type:'join',code,name:$('n').value});else $('m').onclick=()=>send({type:'create',name:$('n').value});
 }
-function card(c,attr='',cls=''){const r=parseInt(c),su=c.slice(-1);return `<button class="c ${'HD'.includes(su)?'red':''} ${cls}" ${attr||'disabled'}><span>${{11:'B',12:'V',13:'H',14:'A'}[r]||r}</span><span>${{S:'♠',H:'♥',D:'♦',C:'♣'}[su]}</span></button>`}
+function card(c,attr='',cls=''){const r=parseInt(c),su=c.slice(-1);return `<button class="c ${'HD'.includes(su)?'red':''} ${cls}" ${attr||'disabled'}><small>${{11:'J',12:'Q',13:'K',14:'A'}[r]||r}<br>${{S:'♠',H:'♥',D:'♦',C:'♣'}[su]}</small><em>${{S:'♠',H:'♥',D:'♦',C:'♣'}[su]}</em><small class="br">${{11:'J',12:'Q',13:'K',14:'A'}[r]||r}<br>${{S:'♠',H:'♥',D:'♦',C:'♣'}[su]}</small></button>`}
 function draw(){
   const me=s.players.find(p=>p.id===s.you),mine=s.turn===s.you,cur=s.players.find(p=>p.id===s.turn),end=s.phase==='end';
   const names=s.players.filter(p=>s.winners.includes(p.id)).map(p=>esc(p.name)).join(' en ');
@@ -66,7 +78,7 @@ function draw(){
   const T=[50,7],L=[13,24],R=[87,24],BL=[13,76],BR=[87,76],TL=[27,9],TR=[73,9];
   const pos=[[],[T],[TL,TR],[L,T,R],[L,TL,TR,R],[BL,L,T,R,BR],[BL,L,TL,TR,R,BR],[BL,L,TL,T,TR,R,BR]][others.length];
   const face=p=>['🦊','🐼','🐸','🦁','🐵','🐯','🐨','🐰'][s.players.indexOf(p)];
-  const seat=(p,[x,y])=>`<div class="p ${p.id===s.turn?'turn':''} ${p.online?'':'off'}" style="left:${x}%;top:${y}%"><span class="av">${face(p)}</span>${p.dealer?'<span class="d">D</span> ':''}${esc(p.name)}<br>${!p.online?'offline':p.passed?'gepast':s.phase==='lobby'?'klaar':p.cards+' kaarten'}</div>`;
+  const seat=(p,[x,y])=>`<div class="p ${p.id===s.turn?'turn':''} ${p.online?'':'off'}" style="left:${x}%;top:${y}%"><span class="av">${face(p)}</span>${p.dealer?'<span class="d">D</span> ':''}${esc(p.name)}<br>${!p.online?'offline':p.passed?'gepast':s.phase==='lobby'?'klaar':'<span class="backs">'+'<u></u>'.repeat(p.cards)+'</span>'}</div>`;
   const center=s.phase==='lobby'?`<b>${s.players.length} van 8 spelers</b><br><small>${s.players.length<2?'Nodig iemand uit':'Klaar om te spelen'}</small>`:
     `<div class="row">${s.river.map((c,i)=>card(c,mine?`data-r="${i}"`:'',(sel.r===i?'sel ':'')+fresh(c))).join('')}</div><b>${end?`Winnaar: ${names} 🏆`:mine?'Jij bent aan de beurt':esc(cur.name)+' is aan de beurt'}</b><br><small>Blinde stapel: ${s.stock}, weggelegd: ${s.discard}${s.washed?'<br>Eerste river was vuile was':''}${s.lastRound&&!end?'<br>Laatste beurten!':''}</small>`;
   const table=`<div class="table"><div class="felt"></div><div class="mid">${center}</div>${others.map((p,i)=>seat(p,pos[i])).join('')}${seat(me,[50,93])}</div>`;

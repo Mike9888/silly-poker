@@ -49,7 +49,7 @@ function start(g,cards){
   g.river=g.stock.splice(-5);
   g.washed=evaluate(g.river)[0]>=4;
   if(g.washed){g.discard.push(...g.river);g.river=g.stock.splice(-5)}
-  g.phase='play';g.winners=[];g.last=null;g.turn=(g.dealer+1)%n;g.round=(g.round||0)+1;
+  g.phase='play';g.blinds=0;g.winners=[];g.last=null;g.turn=(g.dealer+1)%n;g.round=(g.round||0)+1;
   royal(g,g.players);
 }
 function advance(g){
@@ -82,6 +82,12 @@ function act(g,id,a){
     p.passed=true;
     if(!g.last)g.last=g.players.filter(x=>x!==p&&!x.passed).map(x=>x.id);
   }else fail('Onbekende actie');
+  // na 3 keer blind ruilen op rij komt er een nieuwe river
+  g.blinds=a.type==='blind'?(g.blinds||0)+1:0;
+  if(g.blinds===3){
+    const fresh=Array.from({length:5},()=>draw(g));
+    g.discard.push(...g.river);g.river=fresh;g.blinds=0;
+  }
   if(g.last)g.last=g.last.filter(x=>x!==id);
   if(!royal(g,[p]))advance(g);
 }
